@@ -2233,7 +2233,7 @@ class ReportController extends Controller
     ];
   }
 
-  public function buildOverdueStageOrdersData(Request $request): array
+  public function buildOverdueStageOrdersData(Request $request, ?Carbon $overdueBefore = null): array
   {
     $now = Carbon::now();
     $statusConfigs = $this->overdueStageStatusConfigs();
@@ -2287,6 +2287,12 @@ class ReportController extends Controller
         'schedule_appointment',
         'created_at',
       ]);
+
+    if ($overdueOnly && $overdueBefore !== null) {
+      $orders = $orders
+        ->filter(fn (Order $order) => $stageOverdueTracker->wasOverdueBefore($order, $overdueBefore))
+        ->values();
+    }
 
     $rows = $orders
       ->map(fn (Order $order) => $this->mapOverdueStageOrderRow(

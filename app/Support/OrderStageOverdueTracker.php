@@ -133,7 +133,7 @@ class OrderStageOverdueTracker
         ];
     }
 
-    public function resolveStageAge(Order $order): array
+    public function resolveStageAge(Order $order, ?Carbon $asOf = null): array
     {
         $status = (string) ($order->status ?? '');
         $limit = $this->stageBusinessDayLimits()[$status] ?? null;
@@ -162,10 +162,15 @@ class OrderStageOverdueTracker
         }
 
         $startedAt = Carbon::parse($startedAt);
-        $businessDaysElapsed = (int) $startedAt
+        $asOf ??= Carbon::now();
+        $stageStartDay = $startedAt
             ->copy()
-            ->startOfDay()
-            ->diffInWeekdays(Carbon::now()->startOfDay());
+            ->setTimezone($asOf->getTimezone())
+            ->startOfDay();
+        $asOfDay = $asOf->copy()->startOfDay();
+        $businessDaysElapsed = $stageStartDay->greaterThan($asOfDay)
+            ? 0
+            : (int) $stageStartDay->diffInWeekdays($asOfDay);
 
         return [
             'status' => $status,
@@ -177,6 +182,13 @@ class OrderStageOverdueTracker
             'limit_business_days' => $limit,
             'overdue' => $limit !== null && $businessDaysElapsed > $limit,
         ];
+    }
+
+    public function wasOverdueBefore(Order $order, Carbon $cutoff): bool
+    {
+        $lastEligibleDay = $cutoff->copy()->startOfDay()->subDay();
+
+        return (bool) $this->resolveStageAge($order, $lastEligibleDay)['overdue'];
     }
 
     public function resolveActiveForOrderStatus(int $orderId, string $status, ?Carbon $stageStartedAt = null): void

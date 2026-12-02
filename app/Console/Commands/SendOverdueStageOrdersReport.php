@@ -52,7 +52,10 @@ class SendOverdueStageOrdersReport extends Command
     $request = Request::create('/report/overdue-stage-orders', 'GET', [
       'overdue_only' => '1',
     ]);
-    $data = app(ReportController::class)->buildOverdueStageOrdersData($request);
+    $data = app(ReportController::class)->buildOverdueStageOrdersData(
+      $request,
+      $now->copy()->startOfDay()
+    );
     $timestamp = $now->format('Ymd-His');
     $pdfPath = "reports/overdue-stage-orders-{$timestamp}.pdf";
     $excelPath = "reports/overdue-stage-orders-{$timestamp}.xlsx";
